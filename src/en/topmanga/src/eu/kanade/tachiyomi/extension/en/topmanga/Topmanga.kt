@@ -1,8 +1,5 @@
 package eu.kanade.tachiyomi.extension.en.topmanga
 
-import androidx.preference.PreferenceScreen
-import androidx.preference.SwitchPreferenceCompat
-import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
@@ -29,9 +26,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @Source
-abstract class Topmanga :
-    KeiSource(),
-    ConfigurableSource {
+abstract class Topmanga : KeiSource() {
 
     private val apiUrl get() = "$baseUrl/api/app/v1"
 
@@ -69,7 +64,7 @@ abstract class Topmanga :
                 .addQueryParameter("q", query.trim())
                 .addQueryParameter("page", page.toString())
                 .build()
-            return client.get(url, Fetch.XHR).parseAs<ListDto>().toMangasPage(showChapter)
+            return client.get(url, Fetch.XHR).parseAs<ListDto>().toMangasPage()
         }
         val kind = filters.firstInstanceOrNull<KindFilter>()?.toUriPart().orEmpty()
         if (kind.isNotEmpty()) return getList("kind=$kind", page)
@@ -85,21 +80,9 @@ abstract class Topmanga :
         return getSeries(segments[1]).toSManga()
     }
 
-    private suspend fun getList(params: String, page: Int): MangasPage = client.get("$apiUrl/list?$params&page=$page", Fetch.XHR).parseAs<ListDto>().toMangasPage(showChapter)
-
-    // Off by default (owner, 2026-12-02): Mihon keeps a library entry's title as it was when added, so a series added
-    // from a browse list keeps its "· c.11" for good.
-    private val showChapter get() = preferences.getBoolean(SHOW_CHAPTER_PREF, false)
-
-    override fun setupPreferenceScreen(screen: PreferenceScreen) {
-        SwitchPreferenceCompat(screen.context).apply {
-            key = SHOW_CHAPTER_PREF
-            title = "Show the latest chapter in lists"
-            summary = "Adds it after each title while browsing, e.g. \"Solo Hero · c.11\". Add series to your library from " +
-                "their page: one added straight from a list keeps the chapter in its title."
-            setDefaultValue(false)
-        }.also(screen::addPreference)
-    }
+    // No latest chapter in the titles (tried in 1.6.3, owner dropped it 2026-12-02): Mihon keeps a library entry's title
+    // as it was when added, so a series added from a list kept its "· c.11" for good.
+    private suspend fun getList(params: String, page: Int): MangasPage = client.get("$apiUrl/list?$params&page=$page", Fetch.XHR).parseAs<ListDto>().toMangasPage()
 
     // =========================== Manga Details ============================
 
@@ -159,6 +142,5 @@ abstract class Topmanga :
 
     companion object {
         private const val INSTALL_ID_PREF = "install_id"
-        private const val SHOW_CHAPTER_PREF = "show_latest_chapter"
     }
 }
