@@ -6,7 +6,6 @@ open class UriPartFilter(name: String, private val parts: List<Pair<String, Stri
     fun toUriPart() = parts[state].second
 }
 
-/** The web's lists and home sections. Starts on Popular, the list the source opens with. */
 class SortFilter :
     UriPartFilter(
         "Sort",
@@ -24,8 +23,7 @@ class SortFilter :
         state = 2,
     )
 
-/** Sorts the web has no genre version of (featured and top are also a single page). */
-val SINGLE_LIST_SORTS = setOf("upcoming", "featured", "top-day", "top-week", "top-month")
+val NO_GENRE_SORTS = setOf("upcoming", "featured", "top-day", "top-week", "top-month")
 
 class KindFilter :
     UriPartFilter(

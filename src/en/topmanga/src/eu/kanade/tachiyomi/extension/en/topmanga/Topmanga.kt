@@ -12,6 +12,7 @@ import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
 import keiyoushi.source.SMangaUpdate
+import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
@@ -32,7 +33,7 @@ abstract class Topmanga : KeiSource() {
 
     private val preferences by getPreferencesLazy()
 
-    /** A random id kept by this install: the site counts it as one reader and limits how fast it reads. */
+    // The site limits chapter reads per install id (12 a minute); without one it only returns the first pages.
     private val installId: String by lazy {
         preferences.getString(INSTALL_ID_PREF, null) ?: UUID.randomUUID().toString().also {
             preferences.edit().putString(INSTALL_ID_PREF, it).apply()
@@ -41,22 +42,15 @@ abstract class Topmanga : KeiSource() {
 
     override fun Headers.Builder.configureHeaders(): Headers.Builder = add("X-App-Install", installId)
 
-    // The site allows 12 chapters a minute per reader: chapter page lists are spaced out so downloads queue
-    // instead of failing. Everything else is cached by the site and only needs a gentle limit.
+    // Stays under the site's chapter limit so downloads queue instead of failing with 429.
     override fun OkHttpClient.Builder.configureClient(): OkHttpClient.Builder = rateLimit(permits = 10, period = 1.minutes) { it.isChapterApi() }
         .rateLimit(permits = 3, period = 1.seconds) { it.encodedPath.startsWith("/api/app/") }
 
     private fun HttpUrl.isChapterApi() = encodedPath.startsWith("/api/app/v1/series/") && pathSize == 6
 
-    // ============================== Popular ===============================
-
     override suspend fun getPopularManga(page: Int): MangasPage = getList("sort=popular", page)
 
-    // =============================== Latest ===============================
-
     override suspend fun getLatestUpdates(page: Int): MangasPage = getList("sort=latest", page)
-
-    // =============================== Search ===============================
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.isNotBlank()) {
@@ -70,7 +64,7 @@ abstract class Topmanga : KeiSource() {
         if (kind.isNotEmpty()) return getList("kind=$kind", page)
         val sort = filters.firstInstanceOrNull<SortFilter>()?.toUriPart() ?: "popular"
         val genre = filters.firstInstanceOrNull<GenreFilter>()?.toUriPart().orEmpty()
-        return getList(if (genre.isNotEmpty() && sort !in SINGLE_LIST_SORTS) "sort=$sort&genre=$genre" else "sort=$sort", page)
+        return getList(if (genre.isNotEmpty() && sort !in NO_GENRE_SORTS) "sort=$sort&genre=$genre" else "sort=$sort", page)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -80,15 +74,10 @@ abstract class Topmanga : KeiSource() {
         return getSeries(segments[1]).toSManga()
     }
 
-    // No latest chapter in the titles (tried in 1.6.3, owner dropped it 2026-12-02): Mihon keeps a library entry's title
-    // as it was when added, so a series added from a list kept its "· c.11" for good.
     private suspend fun getList(params: String, page: Int): MangasPage = client.get("$apiUrl/list?$params&page=$page", Fetch.XHR).parseAs<ListDto>().toMangasPage()
-
-    // =========================== Manga Details ============================
 
     override fun getMangaUrl(manga: SManga): String = "$baseUrl/manga/${manga.url}"
 
-    // Details and chapters come in one answer.
     override suspend fun fetchMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
@@ -99,14 +88,11 @@ abstract class Topmanga : KeiSource() {
         return SMangaUpdate(series.toSManga(), series.chapters.map { it.toSChapter(manga.url) })
     }
 
-    // The web's "series like this one" (Komikku shows them under the details).
     override val supportsRelatedMangas = true
 
     override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = getSeries(manga.url).similar.map { it.toSManga() }
 
     private suspend fun getSeries(slug: String): SeriesDto = client.get("$apiUrl/series/$slug", Fetch.XHR, CacheControl.FORCE_NETWORK).parseAs<SeriesDto>()
-
-    // ============================== Chapters ==============================
 
     override fun getChapterUrl(chapter: SChapter): String {
         val slug = chapter.url.substringBefore('/')
@@ -114,20 +100,16 @@ abstract class Topmanga : KeiSource() {
         return "$baseUrl/manga/$slug/chapter-${number.replace('.', '-')}"
     }
 
-    // =============================== Pages ================================
-
     override suspend fun getPageList(chapter: SChapter): List<Page> = client.get("$apiUrl/series/${chapter.url}", Fetch.XHR.from(getChapterUrl(chapter)), CacheControl.FORCE_NETWORK)
         .parseAs<PagesDto>()
         .toPages()
-
-    // ============================== Filters ===============================
 
     override val supportsFilterFetching = true
 
     override suspend fun fetchFilterData(): JsonElement = client.get("$apiUrl/genres", Fetch.XHR).parseAs<List<GenreDto>>().map { it.slug }.toJsonElement()
 
     override fun getFilterList(data: JsonElement?): FilterList {
-        val genres = data?.let { runCatching { it.parseAs<List<String>>() }.getOrNull() }.orEmpty()
+        val genres = data?.parseAs<List<String>>().orEmpty()
         return FilterList(
             Filter.Header("Search text ignores the filters. Coming soon, Featured and Top are single lists without genre"),
             SortFilter(),
@@ -137,8 +119,6 @@ abstract class Topmanga : KeiSource() {
             KindFilter(),
         )
     }
-
-    private inline fun <reified T> FilterList.firstInstanceOrNull(): T? = filterIsInstance<T>().firstOrNull()
 
     companion object {
         private const val INSTALL_ID_PREF = "install_id"
