@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.topmanga
 
+import androidx.preference.PreferenceScreen
+import androidx.preference.SwitchPreferenceCompat
+import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
@@ -26,7 +29,9 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @Source
-abstract class Topmanga : KeiSource() {
+abstract class Topmanga :
+    KeiSource(),
+    ConfigurableSource {
 
     private val apiUrl get() = "$baseUrl/api/app/v1"
 
@@ -64,7 +69,7 @@ abstract class Topmanga : KeiSource() {
                 .addQueryParameter("q", query.trim())
                 .addQueryParameter("page", page.toString())
                 .build()
-            return client.get(url, Fetch.XHR).parseAs<ListDto>().toMangasPage()
+            return client.get(url, Fetch.XHR).parseAs<ListDto>().toMangasPage(showChapter)
         }
         val kind = filters.firstInstanceOrNull<KindFilter>()?.toUriPart().orEmpty()
         if (kind.isNotEmpty()) return getList("kind=$kind", page)
@@ -80,7 +85,19 @@ abstract class Topmanga : KeiSource() {
         return getSeries(segments[1]).toSManga()
     }
 
-    private suspend fun getList(params: String, page: Int): MangasPage = client.get("$apiUrl/list?$params&page=$page", Fetch.XHR).parseAs<ListDto>().toMangasPage()
+    private suspend fun getList(params: String, page: Int): MangasPage = client.get("$apiUrl/list?$params&page=$page", Fetch.XHR).parseAs<ListDto>().toMangasPage(showChapter)
+
+    /** Whether browse lists add the latest chapter to each title (a preference, on by default). */
+    private val showChapter get() = preferences.getBoolean(SHOW_CHAPTER_PREF, true)
+
+    override fun setupPreferenceScreen(screen: PreferenceScreen) {
+        SwitchPreferenceCompat(screen.context).apply {
+            key = SHOW_CHAPTER_PREF
+            title = "Show the latest chapter in lists"
+            summary = "Adds it after each title while browsing, e.g. \"Solo Hero · c.11\". The title is plain on the series page."
+            setDefaultValue(true)
+        }.also(screen::addPreference)
+    }
 
     // =========================== Manga Details ============================
 
@@ -140,5 +157,6 @@ abstract class Topmanga : KeiSource() {
 
     companion object {
         private const val INSTALL_ID_PREF = "install_id"
+        private const val SHOW_CHAPTER_PREF = "show_latest_chapter"
     }
 }

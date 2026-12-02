@@ -15,10 +15,12 @@ class CardDto(
     private val slug: String,
     private val title: String,
     private val cover: String?,
+    private val lastChapter: String? = null,
 ) {
-    fun toSManga() = SManga.create().apply {
+    /** [withChapter]: the latest chapter after the title ("Solo Hero · c.11"), the web card's chapter line. */
+    fun toSManga(withChapter: Boolean = false) = SManga.create().apply {
         url = slug
-        title = this@CardDto.title
+        title = if (withChapter && lastChapter != null) "${this@CardDto.title} · c.$lastChapter" else this@CardDto.title
         thumbnail_url = cover
     }
 }
@@ -28,7 +30,7 @@ class ListDto(
     private val items: List<CardDto>,
     private val hasNext: Boolean,
 ) {
-    fun toMangasPage() = MangasPage(items.map { it.toSManga() }, hasNext)
+    fun toMangasPage(withChapter: Boolean) = MangasPage(items.map { it.toSManga(withChapter) }, hasNext)
 }
 
 @Serializable
