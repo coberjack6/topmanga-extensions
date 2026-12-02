@@ -35,6 +35,9 @@ class ListDto(
 class GenreDto(val slug: String)
 
 @Serializable
+class MirrorsDto(val urls: List<String>)
+
+@Serializable
 class ChapterDto(
     private val number: String,
     private val name: String,

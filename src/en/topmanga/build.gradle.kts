@@ -6,13 +6,19 @@ plugins {
 
 keiyoushi {
     name = "TopManga"
-    versionCode = 6
+    versionCode = 7
     contentWarning = ContentWarning.MIXED
     libVersion = "1.6"
 
     source {
-        baseUrl = "https://topmanga.world"
         lang = "en"
+        baseUrl {
+            mirrors(
+                "https://topmanga.world",
+                "https://topmanga.click",
+                "https://topmanga.top",
+            )
+        }
     }
 
     deeplink {

@@ -16,6 +16,9 @@ import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.toJsonElement
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.JsonElement
 import okhttp3.CacheControl
 import okhttp3.Headers
@@ -23,6 +26,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -47,6 +51,25 @@ abstract class Topmanga : KeiSource() {
         .rateLimit(permits = 3, period = 1.seconds) { it.encodedPath.startsWith("/api/app/") }
 
     private fun HttpUrl.isChapterApi() = encodedPath.startsWith("/api/app/v1/series/") && pathSize == 6
+
+    // Domains get blocked in some countries: every known domain is asked for the site's current list, and the ones
+    // that answer from the reader's network go first.
+    override suspend fun fetchBaseUrls(client: OkHttpClient): List<String> = coroutineScope {
+        val lookup = client.newBuilder().callTimeout(4, TimeUnit.SECONDS).build()
+        val candidates = (listOf(baseUrl) + MIRRORS).distinct()
+        val answers = candidates.map { url ->
+            async {
+                try {
+                    lookup.get("$url/api/app/v1/mirrors", Fetch.XHR, CacheControl.FORCE_NETWORK).parseAs<MirrorsDto>().urls
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        }.awaitAll()
+        val listed = answers.firstNotNullOfOrNull { it } ?: return@coroutineScope emptyList()
+        val reachable = candidates.filterIndexed { i, _ -> answers[i] != null }.toSet()
+        listed.sortedBy { it !in reachable }
+    }
 
     override suspend fun getPopularManga(page: Int): MangasPage = getList("sort=popular", page)
 
@@ -122,5 +145,6 @@ abstract class Topmanga : KeiSource() {
 
     companion object {
         private const val INSTALL_ID_PREF = "install_id"
+        private val MIRRORS = listOf("https://topmanga.world", "https://topmanga.click", "https://topmanga.top")
     }
 }
