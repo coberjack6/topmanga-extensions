@@ -1,0 +1,34 @@
+{
+  "name": "TopManga",
+  "badgeLabel": "TOP",
+  "signingKey": "eaf01c2f60f9015ead3198c9f9f81fb3ca110e64b9c5603d8a4bf7f75e883b8b",
+  "contact": {
+    "website": "https://topmanga.world"
+  },
+  "iconUrl": "https://raw.githubusercontent.com/coberjack6/topmanga-extensions/repo/icon/eu.kanade.tachiyomi.extension.en.topmanga.png",
+  "extensionList": {
+    "extensions": [
+      {
+        "name": "TopManga",
+        "packageName": "eu.kanade.tachiyomi.extension.en.topmanga",
+        "resources": {
+          "apkUrl": "https://raw.githubusercontent.com/coberjack6/topmanga-extensions/repo/apk/tachiyomi-en.topmanga-v1.6.1.apk",
+          "iconUrl": "https://raw.githubusercontent.com/coberjack6/topmanga-extensions/repo/icon/eu.kanade.tachiyomi.extension.en.topmanga.png",
+          "jarUrl": "https://raw.githubusercontent.com/coberjack6/topmanga-extensions/repo/apk/tachiyomi-en.topmanga-v1.6.1.jar"
+        },
+        "extensionLib": "1.6",
+        "versionCode": "106001",
+        "versionName": "1.6.1",
+        "contentWarning": "CONTENT_WARNING_MIXED",
+        "sources": [
+          {
+            "id": "2632967212034111831",
+            "name": "TopManga",
+            "language": "en",
+            "homeUrl": "https://topmanga.world"
+          }
+        ]
+      }
+    ]
+  }
+}

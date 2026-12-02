@@ -1,0 +1,9 @@
+{
+  "index_v2": "https://raw.githubusercontent.com/coberjack6/topmanga-extensions/repo/index.pb",
+  "meta": {
+    "name": "TopManga",
+    "shortName": "TopManga",
+    "website": "https://topmanga.world",
+    "signingKeyFingerprint": "eaf01c2f60f9015ead3198c9f9f81fb3ca110e64b9c5603d8a4bf7f75e883b8b"
+  }
+}
