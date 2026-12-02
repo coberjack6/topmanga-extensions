@@ -68,9 +68,9 @@ abstract class Topmanga : KeiSource() {
         }
         val kind = filters.firstInstanceOrNull<KindFilter>()?.toUriPart().orEmpty()
         if (kind.isNotEmpty()) return getList("kind=$kind", page)
-        val sort = filters.firstInstanceOrNull<SortFilter>()?.toUriPart() ?: "latest"
+        val sort = filters.firstInstanceOrNull<SortFilter>()?.toUriPart() ?: "popular"
         val genre = filters.firstInstanceOrNull<GenreFilter>()?.toUriPart().orEmpty()
-        return getList(if (genre.isNotEmpty() && sort != "upcoming") "sort=$sort&genre=$genre" else "sort=$sort", page)
+        return getList(if (genre.isNotEmpty() && sort !in SINGLE_LIST_SORTS) "sort=$sort&genre=$genre" else "sort=$sort", page)
     }
 
     override suspend fun getMangaByUrl(url: HttpUrl): SManga? {
@@ -97,6 +97,11 @@ abstract class Topmanga : KeiSource() {
         return SMangaUpdate(series.toSManga(), series.chapters.map { it.toSChapter(manga.url) })
     }
 
+    // The web's "series like this one" (Komikku shows them under the details).
+    override val supportsRelatedMangas = true
+
+    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = getSeries(manga.url).similar.map { it.toSManga() }
+
     private suspend fun getSeries(slug: String): SeriesDto = client.get("$apiUrl/series/$slug", Fetch.XHR, CacheControl.FORCE_NETWORK).parseAs<SeriesDto>()
 
     // ============================== Chapters ==============================
@@ -122,7 +127,7 @@ abstract class Topmanga : KeiSource() {
     override fun getFilterList(data: JsonElement?): FilterList {
         val genres = data?.let { runCatching { it.parseAs<List<String>>() }.getOrNull() }.orEmpty()
         return FilterList(
-            Filter.Header("Search text ignores the filters"),
+            Filter.Header("Search text ignores the filters. Coming soon, Featured and Top are single lists without genre"),
             SortFilter(),
             if (genres.isEmpty()) Filter.Header("Genres load after the first visit") else GenreFilter(genres),
             Filter.Separator(),
