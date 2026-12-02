@@ -87,15 +87,17 @@ abstract class Topmanga :
 
     private suspend fun getList(params: String, page: Int): MangasPage = client.get("$apiUrl/list?$params&page=$page", Fetch.XHR).parseAs<ListDto>().toMangasPage(showChapter)
 
-    /** Whether browse lists add the latest chapter to each title (a preference, on by default). */
-    private val showChapter get() = preferences.getBoolean(SHOW_CHAPTER_PREF, true)
+    // Off by default (owner, 2026-12-02): Mihon keeps a library entry's title as it was when added, so a series added
+    // from a browse list keeps its "· c.11" for good.
+    private val showChapter get() = preferences.getBoolean(SHOW_CHAPTER_PREF, false)
 
     override fun setupPreferenceScreen(screen: PreferenceScreen) {
         SwitchPreferenceCompat(screen.context).apply {
             key = SHOW_CHAPTER_PREF
             title = "Show the latest chapter in lists"
-            summary = "Adds it after each title while browsing, e.g. \"Solo Hero · c.11\". The title is plain on the series page."
-            setDefaultValue(true)
+            summary = "Adds it after each title while browsing, e.g. \"Solo Hero · c.11\". Add series to your library from " +
+                "their page: one added straight from a list keeps the chapter in its title."
+            setDefaultValue(false)
         }.also(screen::addPreference)
     }
 
